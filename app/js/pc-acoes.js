@@ -76,6 +76,16 @@
     },
     async temp() { if (!window.miniskPC || !window.miniskPC.limpar) return; const r = await window.miniskPC.limpar('temporarios'); escrever && escrever('\n' + r + '\n'); toast(r, 'success'); },
     async npm() { if (!window.miniskPC || !window.miniskPC.limpar) return; const r = await window.miniskPC.limpar('npm-cache'); escrever && escrever('\n' + r + '\n'); toast(r, 'success'); },
+    // 📄 17/12-T: instala de uma vez o que as receitas usam para ler PDF, Word e Excel
+    async leitores() {
+      if (!(await precisaLigado())) return;
+      const teste = 'import pypdf, docx, openpyxl, docx2txt; print(\'✅ LEITORES PRONTOS: PDF, Word e Excel\')';
+      if (PC() && (window.miniskPC.so || 'win32') === 'win32')
+        mandar('(where python >nul 2>nul || where py >nul 2>nul || winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements) & set "SKPY=python" & (where py >nul 2>nul && set "SKPY=py") & call %SKPY% -m pip install --user -U pypdf pdfplumber python-docx openpyxl docx2txt striprtf & call %SKPY% -c "' + teste + '"\r');
+      else if (PC()) mandar('python3 -m pip install --user -U pypdf pdfplumber python-docx openpyxl docx2txt striprtf; python3 -c "' + teste + '"\r');
+      else mandar(' (command -v python >/dev/null || pkg install -y python) && pkg install -y python-lxml poppler && pip install -U pypdf python-docx openpyxl docx2txt striprtf; python -c "' + teste + '" || echo "❌ Faltou algo: toque ↩ Mandar para a IA"\r');
+      toast('📄 Instalando os leitores de PDF/Word/Excel… quando aparecer ✅ LEITORES PRONTOS, acabou (só precisa uma vez).', 'info');
+    },
     rodar() { if (!window.AIS_rodarProjeto) return toast('Falta o módulo rodar-projeto.js.', 'error'); window.AIS_rodarProjeto('rodar'); },
     juntar() { if (!window.AIS_rodarProjeto) return toast('Falta o módulo rodar-projeto.js.', 'error'); window.AIS_rodarProjeto('juntar'); },
     async kit(nome) {
@@ -94,7 +104,7 @@
     const bt = (a, txt, tit) => '<button class="btn sm" data-sk-acao="' + a + '" title="' + (tit || '') + '">' + txt + '</button>';
     b.innerHTML = bt('verificar', '🧰 Verificar e instalar', 'Instala só o que falta (Node, Python, Git…). Não apaga nada.') + bt('ollama', '🦙 Ligar Ollama') + bt('modelos', '🦙 Modelos') +
       (pc ? bt('saude', '🩺 Saúde do PC') + bt('temp', '🧹 Temporários') + bt('npm', '🧹 Cache do npm') : bt('voz', '🗣 Voz Francisco') + bt('faxina', '🧹 Faxina do celular', 'Acha repetidos; só apaga se você escrever APAGAR')) +
-      bt('rodar', '▶ Rodar meu projeto', 'Jogue um zip, arquivos ou uma pasta de código modular: abre rodando (servidorzinho), aqui dentro ou vira um HTML só') + bt('juntar', '🧩 Juntar num HTML', 'Junta index.html + css + js + imagens num arquivo só');
+      bt('leitores', '📄 Leitores PDF/Word', 'Instala de uma vez o que as receitas usam para ler PDF, Word e Excel (só precisa uma vez)') + bt('rodar', '▶ Rodar meu projeto', 'Jogue um zip, arquivos ou uma pasta de código modular: abre rodando (servidorzinho), aqui dentro ou vira um HTML só') + bt('juntar', '🧩 Juntar num HTML', 'Junta index.html + css + js + imagens num arquivo só');
     b.onclick = (e) => { const x = e.target.closest('[data-sk-acao]'); if (!x) return; const [a, arg] = x.dataset.skAcao.split(':'); Promise.resolve(arg ? ACOES.kit(arg) : ACOES[a]()).catch((er) => toast('⚠ ' + er.message, 'error')); };
     t.firstElementChild.after(b);
   }

@@ -67,12 +67,98 @@
       st('');
       const b = box.querySelector('#mj-gh-pegar'); if (!b) return;
       b.onclick = async () => {
-        const marc = [...box.querySelectorAll('input:checked')].map((c) => c.value); if (!marc.length) return; paginas = []; fontes = [];
-        for (const p of marc) { st('⬇ ' + p); const bl = await gh('/repos/' + rep + '/contents/' + p.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(br), true); await lerArquivo(new File([bl], p.split('/').pop()), st); }
+        const marc = [...box.querySelectorAll('input:checked')].map((c) => c.value); if (!marc.length) return; paginas = []; fontes = []; origArqs = [];
+        for (const p of marc) { st('⬇ ' + p); const bl = await gh('/repos/' + rep + '/contents/' + p.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(br), true); const fl = new File([bl], p.split('/').pop()); origArqs.push(fl); await lerArquivo(fl, st); }
         nome = marc[0].split('/').pop().replace(/\.\w+$/, ''); box.hidden = true; depoisDeLer(el, st);
       };
     };
     st('');
+  }
+
+  // ───────── 4️⃣ ⌨️ TERMINAL AMPLO (14/12): manda o processo, instala o que falta, receitas, comando livre e script da IA ─────────
+  let origArqs = [], pastaTerm = '';
+  const temT = () => !!(window.PC_EXTRAS && PC_EXTRAS.abrirTerminal);
+  const noPC = () => !!(window.miniskPC && window.miniskPC.portas && window.miniskPC.portas.terminal);
+  const ehCel = () => /Android|iPhone|iPad/i.test(navigator.userAgent || '');
+  const ondeT = () => noPC() ? 'PC' : ehCel() ? 'Termux' : 'PC (SK Terminal)';
+  const ligadoT = () => temT() && PC_EXTRAS._ligado && PC_EXTRAS._ligado();
+  const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function ligarT() {
+    if (!temT()) throw new Error('este AI Studio não tem terminal');
+    if (!noPC() && !ehCel() && PC_EXTRAS.acharTerminalPC) await PC_EXTRAS.acharTerminalPC();
+    if (!noPC() && !ligadoT() && PC_EXTRAS.sondar && !(await PC_EXTRAS.sondar())) throw new Error(ehCel() ? 'este botão é só para quem usa terminal. Sem ele, use 1️⃣ Organizar, 2️⃣ Limpar e 3️⃣ Resumir: funcionam direto no app' : 'falta o terminal do computador: abra o jurídico pelo programa do PC (SK-Juridico-PC.py)');
+    if (!ligadoT()) { if (!document.getElementById('pcTerm')) PC_EXTRAS.abrirTerminal(); for (let i = 0; i < 32 && !ligadoT(); i++) await esperar(250); }
+    if (!ligadoT()) throw new Error(noPC() ? (window.miniskPC.viaNavegador ? 'o SK Terminal não respondeu: veja se a janela preta do SK-Juridico-PC.py está aberta' : 'o terminal do computador não respondeu: feche o programa e abra de novo') : ehCel() ? 'o terminal não ligou: abra o Termux com a ponte ligada' : 'falta ligar o terminal do computador: abra o jurídico pelo programa do PC (dois cliques em SK-Juridico-PC.py)');
+  }
+
+  const PASTA = () => noPC() ? '%USERPROFILE%\\sk\\processo' : '~/sk/processo';
+  async function gravarNoTerminal(n, u8) { // arquivo binário pequeno, em pedaços (sem baixar nada)
+    let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); const d = btoa(s), m = PC_EXTRAS._mandar;
+    if (noPC()) { m('del /q "' + PASTA() + '\\' + n + '.b64" 2>nul\r'); await esperar(200); for (let i = 0; i < d.length; i += 700) { m('>>"' + PASTA() + '\\' + n + '.b64" echo ' + d.slice(i, i + 700) + '\r'); await esperar(110); } m('certutil -f -decode "' + PASTA() + '\\' + n + '.b64" "' + PASTA() + '\\' + n + '" >nul && del /q "' + PASTA() + '\\' + n + '.b64"\r'); await esperar(600); }
+    else { m(' : > ' + PASTA() + '/' + n + '.b64\r'); await esperar(150); for (let i = 0; i < d.length; i += 900) { m(" printf %s '" + d.slice(i, i + 900) + "' >> " + PASTA() + '/' + n + '.b64\r'); await esperar(140); } m(' base64 -d ' + PASTA() + '/' + n + '.b64 > ' + PASTA() + '/' + n + ' && rm ' + PASTA() + '/' + n + '.b64\r'); await esperar(400); }
+  }
+  const nomeSeguro = (n) => String(n).replace(/[^\w.\-]+/g, '_').slice(0, 80);
+  async function mandarProcesso(st) {
+    if (!res) throw new Error('escolha o processo primeiro (📥 Entrada)');
+    await ligarT(); const m = PC_EXTRAS._mandar, t = escolhidos();
+    m(noPC() ? 'mkdir "' + PASTA() + '" 2>nul & set "SK_PROCESSO=' + PASTA() + '"\r' : ' mkdir -p ~/sk/processo; export SK_PROCESSO=~/sk/processo\r'); await esperar(300);
+    const te = new TextEncoder();
+    st('⏳ Mandando o texto limpo…'); await gravarNoTerminal('texto-limpo.txt', te.encode(OF.processo.textoLimpo(res, t)));
+    st('⏳ Mandando o PARA-IA.md…'); await gravarNoTerminal('PARA-IA.md', te.encode(OF.processo.paraIA(res, nome, t)));
+    let foram = 0, ficaram = [];
+    for (const f of origArqs) {
+      const cam = noPC() && window.miniskPC.caminhoDe ? window.miniskPC.caminhoDe(f) : '';
+      if (cam) { m('copy /y "' + cam + '" "' + PASTA() + '\\' + nomeSeguro(f.name) + '" >nul\r'); await esperar(200); foram++; continue; }
+      if (f.size > 4 * 1048576) { ficaram.push(f.name); continue; }
+      st('⏳ Mandando ' + E(f.name) + '…'); await gravarNoTerminal(nomeSeguro(f.name), new Uint8Array(await f.arrayBuffer())); foram++;
+    }
+    pastaTerm = PASTA();
+    m(noPC() ? 'dir /b "' + PASTA() + '"\r' : ' ls -la ~/sk/processo\r');
+    st('✅ No terminal, na pasta <b>' + E(PASTA()) + '</b>: texto-limpo.txt, PARA-IA.md' + (foram ? ' e ' + foram + ' arquivo(s) original(is)' : '') + '.' + (ficaram.length ? '<br>⚠ Grandes demais para mandar pelo celular: ' + E(ficaram.join(', ')) + '. Ponha na pasta Download e use 📁 abaixo.' : ''));
+  }
+  const INSTALAR = {
+    pdf: ['📄 Ler PDF e Word (pypdf, pdfplumber, python-docx)', ' pkg install -y python; pip install -q pypdf pdfplumber python-docx', 'py -m pip install pypdf pdfplumber python-docx || python -m pip install pypdf pdfplumber python-docx'],
+    ocr: ['📷 OCR — PDF escaneado / foto (tesseract em português)', ' pkg install -y tesseract python-pillow; mkdir -p $PREFIX/share/tessdata; [ -f $PREFIX/share/tessdata/por.traineddata ] || curl -L -o $PREFIX/share/tessdata/por.traineddata https://github.com/tesseract-ocr/tessdata_fast/raw/main/por.traineddata; pip install -q pytesseract pypdf pymupdf', 'winget install -e --id UB-Mannheim.TesseractOCR --accept-package-agreements --accept-source-agreements & py -m pip install pytesseract pillow pymupdf'],
+    tab: ['📊 Planilhas e tabelas (openpyxl, pandas)', ' pip install -q openpyxl pandas', 'py -m pip install openpyxl pandas'],
+    ia: ['🤖 Chamar a IA pelo script (requests)', ' pip install -q requests', 'py -m pip install requests'],
+    pasta: ['📁 Deixar o Termux ver a pasta Download do celular', ' termux-setup-storage; ls ~/storage/downloads | head', 'start "" "%USERPROFILE%\\Downloads"']
+  };
+  function cardTerminal() {
+    return card('<b>4️⃣ ⌨️ Terminal</b> <span class="small" style="opacity:.8">' + ondeT() + ' — para o que o app sozinho não faz: OCR, instalar programas, scripts seus, a IA escrevendo script para este processo.</span>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn primary" id="mj-t-mandar">📤 Mandar o processo para o terminal</button><button class="btn" id="mj-t-ligar">🔌 Ligar / ver o terminal</button></div><p class="small" id="mj-t-st" style="opacity:.85">Os arquivos vão para a pasta <code>' + E(PASTA()) + '</code> (e a variável <code>SK_PROCESSO</code> aponta para ela).</p>' +
+      '<details style="margin:6px 0"><summary><b>📦 Instalar o que falta</b> <span class="small">(só o que não tem; não apaga nada)</span></summary>' + Object.entries(INSTALAR).map(([k, v]) => '<button class="btn" data-inst="' + k + '" style="display:block;width:100%;text-align:left;margin:4px 0">' + v[0] + '</button>').join('') + '</details>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="mj-t-rec">📜 Rodar uma receita no processo</button><button class="btn" id="mj-t-ia">🤖 Pedir à IA um script para este processo</button></div>' +
+      '<b style="display:block;margin-top:8px">⌨️ Comando livre</b><textarea id="mj-t-cmd" style="width:100%;min-height:60px;font-family:monospace" placeholder="' + (noPC() ? 'ex.: dir %SK_PROCESSO%' : 'ex.: ls $SK_PROCESSO') + ' — uma linha por comando"></textarea><button class="btn" id="mj-t-cmd-ok" style="width:100%">▶ Mandar para o terminal</button>');
+  }
+  function ligarCardTerminal(w) {
+    const st = (h) => { const s = $id('mj-t-st'); if (s) s.innerHTML = h; };
+    $id('mj-t-mandar').onclick = () => mandarProcesso(st).catch((x) => st('❌ ' + E(x.message)));
+    $id('mj-t-ligar').onclick = () => ligarT().then(() => { try { PC_EXTRAS.abrirTerminal(); } catch (e) {} st('✅ Terminal ligado.'); }).catch((x) => st('❌ ' + E(x.message)));
+    w.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-inst]'); if (!b) return;
+      try { await ligarT(); const v = INSTALAR[b.dataset.inst]; PC_EXTRAS._mandar((noPC() ? v[2] : v[1]) + '\r'); try { PC_EXTRAS.abrirTerminal(); } catch (x) {} st('📦 Mandei: ' + E(v[0]) + '. Olhe o terminal.'); } catch (x) { st('❌ ' + E(x.message)); }
+    });
+    $id('mj-t-cmd-ok').onclick = async () => {
+      const ls = $id('mj-t-cmd').value.split('\n').map((l) => l.trim()).filter(Boolean); if (!ls.length) return;
+      if (ls.some((l) => /\b(rm\s+-rf|del\s+\/[sq]|rmdir\s+\/s|format\s+[a-z]:|mkfs)\b/i.test(l)) && !confirm('⚠️ Este comando APAGA coisas:\n\n' + ls.join('\n') + '\n\nMandar mesmo assim?')) return;
+      try { await ligarT(); for (const l of ls) { PC_EXTRAS._mandar((noPC() ? '' : ' ') + l + '\r'); await esperar(250); } try { PC_EXTRAS.abrirTerminal(); } catch (x) {} st('▶ ' + ls.length + ' comando(s) mandado(s).'); } catch (x) { st('❌ ' + E(x.message)); }
+    };
+    $id('mj-t-rec').onclick = () => {
+      if (!window.AIS_receitas || !AIS_receitas.comArquivos) return st('❌ As receitas não carregaram.');
+      const fs = origArqs.length ? origArqs.slice() : res ? [new File([OF.processo.textoLimpo(res, escolhidos())], nomeSeguro(nome) + '-texto-limpo.txt', { type: 'text/plain' })] : [];
+      if (!fs.length) return st('Escolha o processo primeiro.');
+      w.remove(); AIS_receitas.comArquivos(fs);
+    };
+    $id('mj-t-ia').onclick = () => {
+      const o = prompt('O que o script deve fazer com este processo?\n(ex.: separar cada peça num PDF; achar todas as datas de perícia; fazer OCR das páginas que são foto)'); if (!o || !o.trim()) return;
+      const inp = $id('userInput'); if (!inp) return st('❌ Não achei a caixa do chat.');
+      inp.value = 'Escreva UM script Python 3 completo para rodar no ' + (noPC() ? 'Windows (PC)' : 'Termux (Android)') + '.\n' +
+        'Os arquivos do processo estão na pasta da variável de ambiente SK_PROCESSO (se não existir, use ' + (noPC() ? 'os.path.expanduser("~/sk/processo")' : 'os.path.expanduser("~/sk/processo")') + '): texto-limpo.txt (o processo já limpo, em ordem), PARA-IA.md e os arquivos originais (PDF/Word/fotos).\n' +
+        'Tarefa: ' + o.trim() + '\n' +
+        'Regras: 1ª linha "# arquivo: nome_curto.py"; mensagens em português; se faltar biblioteca, mostre o comando para instalar (' + (noPC() ? 'py -m pip install …' : 'pip install … / pkg install …') + ') e pare; salve os resultados numa subpasta "saida" dentro da pasta do processo; NUNCA apague nem altere os arquivos originais; nunca invente jurisprudência; no fim escreva "Pronto".\nResponda só com o bloco de código e uma frase do que ele faz.';
+      inp.dispatchEvent(new Event('input')); try { MODULE_UI.autoResize(inp); } catch (e) {}
+      w.remove(); inp.focus(); toast('🤖 O pedido está na caixa do chat: confira e envie. A resposta vem com ▶ Rodar e 💾 Guardar como receita.', 'success');
+    };
   }
 
   // ───────── tela ─────────
@@ -95,13 +181,14 @@
         '<button class="btn" id="mj-limpar" style="width:100%">🧹 Aplicar a limpeza</button><div id="mj-limpo" class="small"></div>') +
       card('<b>3️⃣ Resumo e saída</b><div id="mj-tipos" style="display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0"></div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary" data-o="ia">🤖 Resumir com a IA</button><button class="btn" data-o="jur">⚖️ Levar para o Jurídico</button><button class="btn" data-o="md">⬇ PARA-IA.md</button><button class="btn" data-o="txt">⬇ Texto limpo</button><button class="btn" data-o="cp">📋 Copiar</button></div>') +
+      cardTerminal() +
       '<div id="mj-pecas"></div></div>';
     document.body.appendChild(w);
     const st = (h) => { const s = $id('mj-st'); if (s) s.innerHTML = h; };
     $id('mj-x').onclick = () => w.remove();
     $id('mj-esc').onclick = () => $id('mj-ent').click();
     $id('mj-ent').onchange = async (e) => {
-      const fs = [...e.target.files]; if (!fs.length) return; e.target.value = ''; paginas = []; fontes = []; nome = fs[0].name.replace(/\.\w+$/, '');
+      const fs = [...e.target.files]; if (!fs.length) return; e.target.value = ''; paginas = []; fontes = []; origArqs = fs.slice(); nome = fs[0].name.replace(/\.\w+$/, '');
       try { st('⏳ Lendo…'); for (const f of fs) await lerArquivo(f, st); depoisDeLer(w, st); } catch (x) { st('❌ ' + E(x.message)); }
     };
     $id('mj-gh-b').onclick = () => doRepositorio(w, st).catch((x) => st('❌ ' + E(x.message)));
@@ -111,6 +198,7 @@
     w.addEventListener('change', (e) => { if (e.target.dataset.f && paginas.length) organizar(w); });
     $id('mj-pc').onclick = () => noTerminal().catch((x) => toast('⌨️ ' + x.message, 'warn'));
     w.addEventListener('click', (e) => { const b = e.target.closest('[data-o]'); if (b) saida(b.dataset.o, w); });
+    ligarCardTerminal(w);
     if (paginas.length) depoisDeLer(w, st);
   }
   function depoisDeLer(w, st) {
@@ -171,7 +259,7 @@
     const py = await PC_EXTRAS.escreverArquivo('resumir_processo.py', rec.code);
     const ponte = await PC_EXTRAS.escreverArquivo('mj_rodar.py', 'import os, json, runpy\nos.environ["SK_ESCOLHIDOS"] = json.dumps([r"' + txt + '"])\nrunpy.run_path(r"' + py + '", run_name="__main__")\n');
     const pc = !!(window.miniskPC && window.miniskPC.portas);
-    if (pc) { PC_EXTRAS._mandar('set "SKPY=python" & where py >nul 2>nul && set "SKPY=py"\r'); await new Promise((r) => setTimeout(r, 300)); PC_EXTRAS._mandar('%SKPY% -u "' + ponte + '"\r'); }
+    if (pc) { PC_EXTRAS._mandar('set "SKPY=python" & (where py >nul 2>nul && set "SKPY=py") & call %SKPY% -u "' + ponte + '"\r'); }
     else PC_EXTRAS._mandar(' command -v python >/dev/null || pkg install -y python; pip install -q pypdf 2>/dev/null; python -u ' + ponte + '\r');
     toast('⌨️ Rodando no terminal: organiza e resume. Na 1ª vez ele pede a chave grátis da IA numa janelinha.', 'success');
   }
@@ -180,7 +268,7 @@
   function botao() {
     const bar = document.querySelector('.chat-toolbar'); if (!bar) return setTimeout(botao, 500);
     if ($id('mjBtn')) return;
-    const b = document.createElement('button'); b.id = 'mjBtn'; b.className = 'btn sm'; b.textContent = '⚖️ Modo Jurídico'; b.title = 'Processo: importar → organizar → limpar (regex) → resumir → levar ao Jurídico'; b.onclick = abrir;
+    const b = document.createElement('button'); b.id = 'mjBtn'; b.className = 'btn sm'; b.style.cssText = 'font-weight:700;border:2px solid #d29922'; b.textContent = '⚖️ Jurídico'; b.title = 'Processo: importar → organizar → limpar (regex) → resumir → levar ao Jurídico'; b.onclick = abrir;
     bar.insertBefore(b, bar.firstChild);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', botao); else botao();

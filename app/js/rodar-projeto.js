@@ -129,14 +129,16 @@
     f.innerHTML = '<div id="rpCaixa"><h3>' + (modo === 'juntar' ? '🧩 Juntar num HTML só' : '▶ Rodar meu projeto') + '</h3>' +
       '<p class="p">Jogue aqui o seu código modular: um <b>.zip</b>, vários arquivos (index.html, .css, .js) ou uma <b>pasta</b> inteira.</p>' +
       (cacaBug() ? '<div class="rpL"><button class="f" data-rp="cb">📁 Usar o projeto do Caça-Bug: ' + esc(cacaBug().projeto.ativo.nome) + '</button></div><p class="p">…ou outro:</p>' : '') +
-      '<div id="rpSolta">📥 Solte aqui, ou escolha:<div class="rpL"><label>📦 Zip ou arquivos<input type="file" id="rpArq" multiple accept=".zip,.html,.htm,.css,.js,.mjs,.json,.svg,.png,.jpg,.jpeg,.webp,.ico,.woff,.woff2,.ttf" hidden></label><label>📁 Uma pasta<input type="file" id="rpPasta" webkitdirectory multiple hidden></label></div></div>' +
+      '<div id="rpSolta">📥 Solte aqui, ou escolha:<div class="rpL"><label>📦 Zip ou arquivos<input type="file" id="rpArq" multiple accept=".zip,.html,.htm,.css,.js,.mjs,.jsx,.ts,.tsx,.md,.markdown,.txt,.py,.json,.svg,.png,.jpg,.jpeg,.webp,.ico,.woff,.woff2,.ttf" hidden></label><label>📁 Uma pasta<input type="file" id="rpPasta" webkitdirectory multiple hidden></label></div></div>' +
       '<div id="rpInfo"></div>' +
       '<div class="rpL"><button class="f" data-rp="servir" disabled>▶ Servir ' + (ondeServir || '(precisa do PC ou do Termux)') + '</button><button data-rp="ver" disabled>👁 Abrir aqui</button><button data-rp="limpar" disabled>🧽 Limpar e pôr em ordem</button></div>' +
-      '<div class="rpL"><button data-rp="baixar" disabled>🧩 Baixar HTML único</button><button data-rp="copiar" disabled>📋 Copiar o HTML</button><button data-rp="ia" disabled>➤ Mandar para a IA</button></div>' +
+      '<div class="rpL"><button data-rp="baixar" disabled>🧩 Baixar HTML único</button><button data-rp="copiar" disabled>📋 Copiar o HTML</button><button data-rp="ia" disabled>➤ Mandar para a IA</button><button data-rp="receita" disabled>📜 Rodar uma receita neste projeto</button></div>' +
       '<div id="rpEstado"></div><div class="rpL"><button data-rp="fechar">Fechar</button></div></div>';
     document.body.appendChild(f);
     const caixa = f.querySelector('#rpSolta');
+    let originais = [];
     const carregar = async (files) => {
+      originais = [...files];
       try {
         estado('Lendo…'); P = await ler(files); if (!P) return estado('');
         mostrarInfo();
@@ -145,9 +147,11 @@
     function mostrarInfo() {
       {
         const tam = P.arquivos.reduce((n, a) => n + a.u8.length, 0);
-        f.querySelector('#rpInfo').textContent = '📦 ' + P.nome + ' — ' + P.arquivos.length + ' arquivos (' + (tam / 1024).toFixed(0) + ' KB)\n' + (P.idx ? '🏠 Página principal: ' + P.idx : '⚠ Não achei index.html: não dá para abrir como app.');
-        f.querySelectorAll('[data-rp]').forEach((b) => { if (b.dataset.rp !== 'fechar') b.disabled = !P.idx || (b.dataset.rp === 'servir' && !ondeServir); });
-        estado(P.idx ? 'Pronto. Escolha o que fazer.' : '');
+        const temReact = P.arquivos.some((x) => /(^|\/)(main|index|App)\.(tsx|jsx)$/.test(x.p)), temMd = P.arquivos.some((x) => /\.(md|markdown)$/i.test(x.p));
+        const podeVer = !!P.idx || temReact || temMd;
+        f.querySelector('#rpInfo').textContent = '📦 ' + P.nome + ' — ' + P.arquivos.length + ' arquivos (' + (tam / 1024).toFixed(0) + ' KB)\n' + (P.idx ? '🏠 Página principal: ' + P.idx : temReact ? '⚛ Projeto React (.tsx/.jsx): 👁 Abrir aqui monta a tela.' : temMd ? '📑 Manual .md: 👁 Abrir aqui mostra arrumado, com ⌨️ Terminal nos comandos.' : '⚠ Não achei index.html, .tsx nem .md para mostrar.');
+        f.querySelectorAll('[data-rp]').forEach((b) => { if (b.dataset.rp !== 'fechar') b.disabled = b.dataset.rp === 'receita' ? !P : b.dataset.rp === 'servir' ? !P.idx || !ondeServir : b.dataset.rp === 'limpar' ? !P.idx : !podeVer; });
+        estado(podeVer ? 'Pronto. Escolha o que fazer.' : '');
       }
     }
     if (pronto) { P = pronto; setTimeout(mostrarInfo, 0); }
@@ -162,11 +166,35 @@
       const a = b.dataset.rp;
       if (a === 'fechar') return f.remove();
       if (a === 'cb') return f.carregarCB();
+      if (a === 'receita') {
+        if (!window.AIS_receitas || !AIS_receitas.comArquivos) return estado('⚠ As receitas não carregaram.');
+        let fs = originais.length === 1 && /\.zip$/i.test(originais[0].name) ? originais : null;
+        if (!fs) { if (!window.JSZip) return estado('⚠ O leitor de zip não carregou.'); estado('⏳ Juntando o projeto num .zip…'); const z = new JSZip(); P.arquivos.forEach((x) => z.file(x.p, x.u8)); fs = [new File([await z.generateAsync({ type: 'blob' })], String(P.nome || 'projeto').replace(/\.zip$/i, '') + '.zip', { type: 'application/zip' })]; }
+        f.remove(); AIS_receitas.comArquivos(fs); return;
+      }
       try {
         if (a === 'servir') { b.disabled = true; if (PC()) await servirPC(P); else await servirTermux(P); window.AIS_ultimoServido = P.nome; b.disabled = false; return; }
         if (a === 'limpar') { limpar(P, f); return; }
         let j;
-        try { estado('⏳ Montando a prévia (módulos, .tsx, JSON, imagens)…'); const v = await window.AIS_previaViva(P.arquivos, P.idx); j = { html: v.html, faltou: [], modulos: 0, avisosV: v.avisos }; }
+        // 17/12: sem index.html — 📑 manual .md vira página; ⚛ projeto React (main/App .tsx) ganha uma página de entrada
+        let ARQ = P.arquivos, IDX = P.idx, pronto = null;
+        if (!IDX) {
+          const te = new TextEncoder(), td = new TextDecoder();
+          const main = ARQ.find((x) => /(^|\/)(main|index)\.(tsx|jsx)$/i.test(x.p)), app = ARQ.find((x) => /(^|\/)App\.(tsx|jsx)$/.test(x.p));
+          const mds = ARQ.filter((x) => /\.(md|markdown)$/i.test(x.p)).sort((x, y) => (/readme|leia/i.test(y.p) ? 1 : 0) - (/readme|leia/i.test(x.p) ? 1 : 0));
+          if (main || app) {
+            const css = ARQ.filter((x) => /\.css$/i.test(x.p) && !/node_modules/.test(x.p)).slice(0, 4).map((x) => '<link rel="stylesheet" href="./' + x.p + '">').join('');
+            const ent = main ? main.p : '__entrada.jsx';
+            ARQ = ARQ.concat([{ p: '__sk_index.html', u8: te.encode('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + css + '</head><body><div id="root"></div><script type="module" src="./' + ent + '"><\/script></body></html>') }]);
+            if (!main) ARQ.push({ p: '__entrada.jsx', u8: te.encode('import React from "react";\nimport { createRoot } from "react-dom/client";\nimport App from "./' + app.p + '";\ncreateRoot(document.getElementById("root")).render(React.createElement(App));\n') });
+            IDX = '__sk_index.html';
+          } else if (mds.length && window.AIS_mdHtml) {
+            const html = AIS_mdHtml(mds.map((x) => (mds.length > 1 ? '# 📄 ' + x.p + '\n\n' : '') + td.decode(x.u8)).join('\n\n---\n\n'));
+            if (a === 'ver') { mostrar(html, P.nome); estado('📑 ' + mds.length + ' manual(is) .md aberto(s) — nos comandos, ⌨️ Terminal manda para o terminal.'); return; }
+            pronto = { html, faltou: [], usados: mds.length, avisosV: [mds.length + ' manual(is) .md juntado(s) numa página'] }; // 17/12-T: baixar/copiar os manuais juntos
+          }
+        }
+        if (pronto) j = pronto; else try { estado('⏳ Montando a prévia (módulos, .tsx, JSON, imagens)…'); const v = await window.AIS_previaViva(ARQ, IDX); j = { html: v.html, faltou: [], modulos: 0, usados: ARQ.length, avisosV: v.avisos }; }
         catch (x) { j = juntar(P); j.avisosV = ['(modo simples: ' + x.message + ')']; }
         const aviso = (j.avisosV && j.avisosV.length ? j.avisosV.slice(0, 4).join(' · ') + ' ' : '') + (j.faltou.length ? '⚠ Não achei: ' + j.faltou.slice(0, 6).join(', ') + (j.faltou.length > 6 ? '…' : '') + '. ' : '') + '';
         if (a === 'ver') { mostrar(j.html, P.nome); estado('👁 Aberto. ' + aviso); }

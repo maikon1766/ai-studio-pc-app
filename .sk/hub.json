@@ -7,7 +7,7 @@
       "nome": "AI Studio PC",
       "desc": "",
       "on": true,
-      "icone": "app/icons/icon-192.png"
+      "icone": "app/icons/icon.svg"
     },
     {
       "path": "electron/navegador.html",
@@ -15,17 +15,10 @@
       "desc": "",
       "on": false,
       "icone": ""
-    },
-    {
-      "path": "ferramentas/hub.html",
-      "nome": "Ferramentas montadas",
-      "desc": "",
-      "on": false,
-      "icone": ""
     }
   ],
   "sub": "",
   "logo": "",
-  "tema": "dourado",
+  "tema": "escuro",
   "links": []
 }

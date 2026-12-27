@@ -20,7 +20,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
   const ler = () => { try { const a = JSON.parse(localStorage.getItem(K) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-  const gravar = (a) => { try { localStorage.setItem(K, JSON.stringify(a)); return true; } catch (e) { toast('Não coube na memória do navegador. Baixe as receitas (⬇ Todas) e apague umas velhas.', 'error'); return false; } };
+  const gravar = (a) => { try { localStorage.setItem(K, JSON.stringify(a)); try { window.SKReceitasGuardar && SKReceitasGuardar.auto(a); } catch (x) {} return true; } catch (e) { toast('Não coube na memória do navegador. Baixe as receitas (⬇ Todas) e apague umas velhas.', 'error'); return false; } };
 
   // ---------- que tipo de script é ----------
   const TIPOS = {
@@ -51,18 +51,38 @@
   // ---------- terminal (PC / Termux) ----------
   const noPC = () => !!(window.miniskPC && window.miniskPC.portas);
   const temTerminal = () => !!(window.PC_EXTRAS && PC_EXTRAS.escreverArquivo && PC_EXTRAS.abrirTerminal);
+  const ehCel = () => /Android|iPhone|iPad/i.test(navigator.userAgent || '');
   const ligado = () => !!(window.PC_EXTRAS && PC_EXTRAS._ligado && PC_EXTRAS._ligado());
   async function ligarTerminal() {
     if (!temTerminal()) return false;
     if (ligado()) return true;
+    if (!noPC() && !ehCel() && PC_EXTRAS.acharTerminalPC) await PC_EXTRAS.acharTerminalPC();
+    if (!noPC() && PC_EXTRAS.sondar && !(await PC_EXTRAS.sondar())) return false; // sem Termux: não abre painel, roda aqui mesmo
     if (!$id('pcTerm')) PC_EXTRAS.abrirTerminal();
     for (let i = 0; i < 24 && !ligado(); i++) await pausa(250);
     return ligado();
   }
+  // 📦 17/12-T: a receita pede leitor de PDF, Word, Excel…? Instala SOZINHO o que faltar (só da 1ª vez)
+  const LEITORES = [['pypdf', 'pypdf'], ['PyPDF2', 'PyPDF2'], ['pdfplumber', 'pdfplumber'], ['docx', 'python-docx', 'python-lxml'], ['docx2txt', 'docx2txt'],
+    ['openpyxl', 'openpyxl'], ['xlrd', 'xlrd'], ['fitz', 'pymupdf'], ['requests', 'requests'], ['bs4', 'beautifulsoup4'], ['edge_tts', 'edge-tts'],
+    ['PIL', 'pillow', 'python-pillow', true], ['striprtf', 'striprtf'], ['odf', 'odfpy'], ['pptx', 'python-pptx', 'python-lxml'], ['reportlab', 'reportlab'], ['markdown', 'markdown']];
+  function precisa(code) { return LEITORES.filter(([m]) => new RegExp('^\\s*(?:import|from)\\s+' + m + '\\b', 'm').test(code || '')); }
+  function linhaInstalar(code) {
+    const L = precisa(code); if (!L.length) return '';
+    const pc = noPC();
+    if (pc && (window.miniskPC.so || 'win32') === 'win32')
+      return 'set "SKPY=python" & (where py >nul 2>nul && set "SKPY=py") & echo 📦 Conferindo leitores: ' + L.map((x) => x[1]).join(', ') + ' & ' +
+        L.map(([m, p]) => '(call %SKPY% -c "import ' + m + '" 2>nul || call %SKPY% -m pip install --user ' + p + ')').join(' & ');
+    if (pc) return L.map(([m, p]) => '(python3 -c "import ' + m + '" 2>/dev/null || python3 -m pip install --user ' + p + ')').join('; ');
+    const pkgs = [...new Set(L.map((x) => x[2]).filter(Boolean))];
+    return ' command -v python >/dev/null || pkg install -y python; echo "📦 Conferindo leitores: ' + L.map((x) => x[1]).join(', ') + '"; ' +
+      L.map(([m, p, pk, soPkg]) => '(python -c "import ' + m + '" 2>/dev/null || ' + (soPkg ? 'pkg install -y ' + pk : (pk ? '(pkg install -y ' + pk + ' >/dev/null 2>&1; pip install ' + p + ')' : 'pip install ' + p)) + ')').join('; ');
+  }
   function comandoDe(tipo, c) {
     const pc = noPC(), m = [];
     if (tipo === 'py') {
-      if (pc) { m.push('set "SKPY=python" & where py >nul 2>nul && set "SKPY=py"'); m.push('%SKPY% -u "' + c + '"'); }
+      if (pc && (window.miniskPC.so || 'win32') !== 'win32') m.push('python3 -u "' + c + '"');
+      else if (pc) m.push('set "SKPY=python" & (where py >nul 2>nul && set "SKPY=py") & call %SKPY% -u "' + c + '"');
       else m.push(' command -v python >/dev/null || pkg install -y python; python -u ' + c);
     } else if (tipo === 'js') {
       m.push(pc ? 'node "' + c + '"' : ' command -v node >/dev/null || pkg install -y nodejs; node ' + c);
@@ -121,10 +141,11 @@
   function iniciar(code, out, arqs) {
     out('⏳ Preparando o Python (a 1ª vez baixa uns 10 MB; depois fica guardado)…\n');
     const src = 'importScripts("' + PYODIDE + 'pyodide.js");let py=null;' +
-      'onmessage=async(e)=>{const {code,arqs}=e.data;try{if(!py){py=await loadPyodide({indexURL:"' + PYODIDE + '"});py.setStdout({batched:(s)=>postMessage({o:s+"\\n"})});py.setStderr({batched:(s)=>postMessage({o:s+"\\n"})});py.setStdin({stdin:()=>{postMessage({o:"[input() não funciona aqui: respondi vazio]\\n"});return "";}});postMessage({o:"✅ Python pronto.\\n\\n"});}' +
+      'onmessage=async(e)=>{const {code,arqs}=e.data;try{if(!py){py=await loadPyodide({indexURL:"' + PYODIDE + '"});py.setStdout({batched:(s)=>postMessage({o:s+"\\n"})});py.setStderr({batched:(s)=>postMessage({o:s+"\\n"})});py.setStdin({stdin:()=>{const r=(self._skRespostas||[]).shift();if(r!=null){postMessage({o:"[respondi: "+r+"]\\n"});return r;}postMessage({o:"[input() não funciona aqui: respondi vazio]\\n"});return "";}});postMessage({o:"✅ Python pronto.\\n\\n"});}' +
       'const D="/home/pyodide/Downloads";py.FS.mkdirTree(D);const nomes=[];for(const a of arqs){py.FS.writeFile(D+"/"+a.name,a.u8);nomes.push(D+"/"+a.name);}' +
-      'py.globals.set("_sk_esc",JSON.stringify(nomes));await py.runPythonAsync("import os\\nos.environ[\\"HOME\\"]=\\"/home/pyodide\\"\\nos.chdir(\\"/home/pyodide\\")\\nif _sk_esc != \\"[]\\": os.environ[\\"SK_ESCOLHIDOS\\"]=_sk_esc");' +
-      'if(/pypdf/.test(code)){postMessage({o:"⏳ Instalando o leitor de PDF (só da 1ª vez)…\\n"});await py.loadPackage("micropip");await py.runPythonAsync("import micropip\\nawait micropip.install(\\"pypdf\\")");}' +
+      'self._skRespostas=nomes.slice(0,1);py.globals.set("_sk_esc",JSON.stringify(nomes));await py.runPythonAsync("import os\\nos.environ[\\"HOME\\"]=\\"/home/pyodide\\"\\nos.chdir(\\"/home/pyodide\\")\\nif _sk_esc != \\"[]\\": os.environ[\\"SK_ESCOLHIDOS\\"]=_sk_esc\\nimport sys, json\\nsys.argv=[\\"receita.py\\"]+json.loads(_sk_esc)");' +
+      'var LE=[["pypdf","pypdf"],["PyPDF2","PyPDF2"],["docx","python-docx"],["docx2txt","docx2txt"],["openpyxl","openpyxl"],["pptx","python-pptx"],["striprtf","striprtf"],["odf","odfpy"],["markdown","markdown"]].filter(function(x){return new RegExp("^\\\\s*(?:import|from)\\\\s+"+x[0]+"\\\\b","m").test(code)});' +
+      'if(LE.length){postMessage({o:"⏳ Instalando leitor (só da 1ª vez): "+LE.map(function(x){return x[1]}).join(", ")+"…\\n"});await py.loadPackage("micropip");await py.runPythonAsync("import micropip\\nawait micropip.install("+JSON.stringify(LE.map(function(x){return x[1]}))+")");}' +
       'try{await py.loadPackagesFromImports(code);}catch(x){}' +
       'let erro=null;try{await py.runPythonAsync(code);}catch(x){const m=String(x&&x.message||x);if(!/SystemExit/.test(m))erro=m;}' +
       'const saida=[];const andar=(d)=>{for(const n of py.FS.readdir(d)){if(n==="."||n==="..")continue;const c=d+"/"+n;const st=py.FS.stat(c);if(py.FS.isDir(st.mode))andar(c);else if(!nomes.includes(c))saida.push({name:c.slice(D.length+1),u8:py.FS.readFile(c)});}};try{andar(D);}catch(x){}' +
@@ -179,16 +200,97 @@
         if (!cmds) { toast(TIPOS[tipo].nome + ' só roda no computador. Baixei o arquivo.', 'warn'); baixar(nome, code); return; }
         toast('⏳ Mandando ' + nome + ' para o terminal…');
         const c = await PC_EXTRAS.escreverArquivo(nome, pc && tipo === 'bat' ? code.replace(/\r?\n/g, '\r\n') : code);
+        if (tipo === 'py') { const pre = linhaInstalar(code); if (pre) { PC_EXTRAS._mandar(pre + '\r'); await pausa(400); } }
         for (const l of comandoDe(tipo, c)) { PC_EXTRAS._mandar(l + '\r'); await pausa(300); }
         toast('▶ ' + nome + ' está rodando no terminal. Se travar: botão Ctrl+C do terminal. Quando acabar: ↩ Saída leva o resultado para o chat.', 'success');
         return;
       }
-      if (tipo === 'py' && extra.onde === 'pc') { toast('💻 Esta receita só roda no computador (precisa do terminal). Baixei o arquivo .py para você levar.', 'warn'); baixar(nome, code); return; }
+      if (tipo === 'py' && extra.onde === 'pc') { toast('💻 Esta receita é só do computador. Baixei o .py para você levar ao PC.', 'warn'); baixar(nome, code); return; }
       if (tipo === 'py') return pythonAqui(code, nome, extra.aceita || '');
       baixar(nome, code);
-      toast('Aqui não tem terminal ligado: baixei ' + nome + '. ' + (temTerminal() ? (noPC() ? 'Espere o terminal ligar e toque de novo.' : 'No celular, ligue o Termux (⌨️) e toque de novo.') : ''), 'warn');
+      toast('Aqui não tem terminal ligado: baixei ' + nome + '. ' + (noPC() ? 'Espere o terminal do computador ligar e toque de novo.' : ehCel() ? 'Este tipo de script só roda com terminal.' : 'No computador: abra pelo programa do PC (ícone do Caça-Bug ou do jurídico).'), 'warn');
     } catch (e) { toast('▶ ' + (e.message || e), 'error'); }
     finally { ocupado = false; }
+  }
+
+  // ---------- 🎯 ARQUIVO PRIMEIRO, RECEITA DEPOIS (13/12-K) ----------
+  // Você escolhe o arquivo (ex.: o .zip do jurídico) e depois QUALQUER receita para rodar nele.
+  const caminhoPC = (f) => { try { return (window.miniskPC && window.miniskPC.caminhoDe && window.miniskPC.caminhoDe(f)) || ''; } catch (e) { return ''; } };
+  const extDe = (n) => ((/\.([a-z0-9]+)$/i.exec(n || '') || [])[1] || '').toLowerCase();
+  const serve = (aceita, files) => !aceita || files.some((f) => aceita.split(',').map((x) => x.trim().replace(/^\./, '').toLowerCase()).includes(extDe(f.name)));
+  const usaArquivo = (code) => { const c = String(code).replace(/^\s*def \w+\(.*$/gm, ''); return /\bescolher\(|\bpegar_projeto\(|SK_ESCOLHIDOS|sys\.argv\[1\]|askopenfilename/.test(c); };
+  const tam = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
+  async function escreverBinario(nome, u8) { // Termux/PC sem caminho: copia pelo terminal (só arquivo pequeno)
+    let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); const d = btoa(s), m = PC_EXTRAS._mandar;
+    if (noPC()) {
+      m('mkdir "%TEMP%\\sk\\in" 2>nul & del /q "%TEMP%\\sk\\in\\' + nome + '.b64" 2>nul\r'); await pausa(250);
+      for (let i = 0; i < d.length; i += 700) { m('>>"%TEMP%\\sk\\in\\' + nome + '.b64" echo ' + d.slice(i, i + 700) + '\r'); await pausa(110); }
+      m('certutil -f -decode "%TEMP%\\sk\\in\\' + nome + '.b64" "%TEMP%\\sk\\in\\' + nome + '" >nul && del /q "%TEMP%\\sk\\in\\' + nome + '.b64"\r'); await pausa(700);
+      return '%TEMP%\\sk\\in\\' + nome;
+    }
+    m(' mkdir -p ~/sk/in; : > ~/sk/in/' + nome + '.b64\r'); await pausa(200);
+    for (let i = 0; i < d.length; i += 900) { m(" printf %s '" + d.slice(i, i + 900) + "' >> ~/sk/in/" + nome + '.b64\r'); await pausa(150); }
+    m(' base64 -d ~/sk/in/' + nome + '.b64 > ~/sk/in/' + nome + ' && rm ~/sk/in/' + nome + '.b64\r'); await pausa(400);
+    return '~/sk/in/' + nome;
+  }
+  async function rodarNosArquivos(r, files) {
+    const tipo = r.tipo || tipoDe('', r.code, r.nome) || 'py', nome = nomeDe(r.code, tipo, r.nome || (r.id || '').slice(3));
+    if (PERIGO.test(r.code) && !confirm('⚠️ Esta receita APAGA ou muda coisas:\n\n' + (r.code.match(PERIGO) || [''])[0] + '\n\nRodar "' + (r.nome || nome) + '" mesmo assim?')) return;
+    const w = $id('rcPainel'); if (w) w.remove();
+    if (await ligarTerminal()) {
+      const cmds = comandoDe(tipo, '{C}'); if (!cmds) return toast(TIPOS[tipo].nome + ' só roda no computador.', 'warn');
+      let caminhos = files.map(caminhoPC);
+      if (caminhos.some((c) => !c)) {
+        const total = files.reduce((s, f) => s + f.size, 0);
+        if (total > 3 * 1048576) {
+          if (tipo === 'py' && r.onde !== 'pc' && confirm('O arquivo tem ' + tam(total) + ': grande demais para mandar pelo terminal.\n\nRodar AQUI no navegador (Python do app) em vez do terminal?')) return pythonComArquivos(r.code, nome, files);
+          return toast('Arquivo grande demais para mandar ao terminal (' + tam(total) + '). Use o AI Studio do PC (.exe), que pega o arquivo direto.', 'warn');
+        }
+        toast('⏳ Mandando ' + files.length + ' arquivo(s) para o terminal…');
+        caminhos = []; for (const f of files) caminhos.push(await escreverBinario(f.name.replace(/[^\w.\-]+/g, '_'), new Uint8Array(await f.arrayBuffer())));
+      }
+      toast('⏳ Mandando ' + nome + ' para o terminal…');
+      const c = await PC_EXTRAS.escreverArquivo(nome, noPC() && tipo === 'bat' ? r.code.replace(/\r?\n/g, '\r\n') : r.code);
+      const lista = JSON.stringify(caminhos.map((p) => p.replace(/^~\//, '/data/data/com.termux/files/home/')));
+      const args = caminhos.map((p) => noPC() ? '"' + p + '"' : "'" + p.replace(/^~\//, "'\"$HOME\"'/") + "'").join(' ');
+      if (noPC()) PC_EXTRAS._mandar('set "SK_ESCOLHIDOS=' + lista.replace(/%/g, '%%') + '"\r'); else PC_EXTRAS._mandar(" export SK_ESCOLHIDOS='" + lista.replace(/'/g, "'\\''") + "'\r");
+      await pausa(250);
+      const ls = comandoDe(tipo, c); for (let i = 0; i < ls.length; i++) { PC_EXTRAS._mandar(ls[i] + (i === ls.length - 1 ? ' ' + args : '') + '\r'); await pausa(300); }
+      PC_EXTRAS._mandar(noPC() ? 'set "SK_ESCOLHIDOS="\r' : ' unset SK_ESCOLHIDOS\r');
+      return toast('▶ "' + (r.nome || nome) + '" rodando no terminal com ' + files.map((f) => f.name).join(', ') + '.', 'success');
+    }
+    if (tipo !== 'py') return toast('Esta receita não é Python: ela só roda com o terminal do computador.', 'warn');
+    if (r.onde === 'pc') return toast('💻 Esta receita só roda no computador (precisa do terminal). Abra o AI Studio do PC.', 'warn');
+    return pythonComArquivos(r.code, nome, files);
+  }
+  async function pythonComArquivos(code, nome, files) {
+    parar(true); const out = caixaSaida('🐍 ' + nome + ' — com ' + files.length + ' arquivo(s), aqui no navegador');
+    const arqs = []; for (const f of files) arqs.push({ name: f.name, u8: new Uint8Array(await f.arrayBuffer()) });
+    out('📂 ' + arqs.map((a) => a.name).join(', ') + '\n'); iniciar(code, out, arqs);
+  }
+  function comArquivos(files) {
+    files = [...(files || [])]; if (!files.length) return;
+    let w = $id('rcPainel'); if (!w) painel(); w = $id('rcPainel');
+    const todas = (window.AIS_RECEITAS_PRONTAS || []).map((r) => Object.assign({ pronta: 1 }, r)).concat(ler());
+    const aqui = () => temTerminal() && ligado();
+    const boas = todas.filter((r) => r.pronta ? (r.aceita && serve(r.aceita, files)) : r.aceita ? serve(r.aceita, files) : usaArquivo(r.code))
+      .sort((x, y) => (aqui() ? 0 : (x.onde === 'pc') - (y.onde === 'pc')));
+    const outras = todas.filter((r) => !boas.includes(r));
+    const item = (r, i) => '<div class="rc-item"><div class="rc-nome"><b>' + esc(r.nome) + '</b><small>' + (r.pronta ? '⭐ pronta · ' + (r.onde === 'ambos' ? '📱💻' : '💻 só PC') : '📁 sua') + (r.desc ? ' — ' + esc(r.desc) : '') + '</small></div><div class="rc-bts"><button class="cb-btn rc-run" data-ra="' + i + '">▶ Rodar neste arquivo</button></div></div>';
+    const cx = document.createElement('div'); cx.id = 'rcComArq'; cx.style.cssText = 'display:flex;flex-direction:column;gap:6px;border:2px solid var(--accent,#2f81f7);border-radius:10px;padding:8px';
+    cx.innerHTML = '<div style="display:flex;gap:6px;align-items:center"><b style="flex:1">🎯 ' + esc(files.map((f) => f.name + ' (' + tam(f.size) + ')').join(', ')) + '</b><button class="cb-btn" id="rcComArqX">✕</button></div>' +
+      '<small style="opacity:.8">Escolha a receita para rodar nele' + (temTerminal() && ligado() ? ' no terminal' : ' (sem terminal: Python roda aqui no navegador)') + ':</small>' +
+      (boas.length ? '<b style="font-size:13px">✅ Servem para este arquivo (' + boas.length + ')</b>' + boas.map((r) => item(r, todas.indexOf(r))).join('') : '<small>Nenhuma receita diz que usa este tipo de arquivo.</small>') +
+      (outras.length ? '<details><summary style="cursor:pointer;font-size:13px">Outras receitas (' + outras.length + ') — podem não ler arquivo</summary>' + outras.map((r) => item(r, todas.indexOf(r))).join('') + '</details>' : '');
+    const velho = $id('rcComArq'); if (velho) velho.remove();
+    $id('rcProntas').before(cx);
+    $id('rcComArqX').onclick = () => cx.remove();
+    cx.onclick = (e) => { const b = e.target.closest('[data-ra]'); if (b) rodarNosArquivos(todas[+b.dataset.ra], files); };
+    cx.scrollIntoView({ block: 'start' });
+  }
+  function escolherArquivoPrimeiro() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.hidden = true; document.body.appendChild(inp);
+    inp.onchange = () => { const fs = [...inp.files]; inp.remove(); comArquivos(fs); }; inp.click();
   }
 
   // ---------- 💾 RECEITAS ----------
@@ -209,13 +311,17 @@
     if (w) { w.remove(); return; }
     w = document.createElement('div'); w.id = 'rcPainel';
     w.innerHTML = '<div class="rc-cx"><div class="rc-top"><b style="flex:1">📜 Receitas — scripts prontos</b><button class="cb-btn" id="rcFech">✕</button></div>' +
-      '<div class="rc-dica">Toque em <b>▶ Rodar</b> e ele executa sozinho' + (temTerminal() ? ' no ' + (noPC() ? 'terminal do computador' : 'Termux') : '') + '. Python sem terminal roda aqui mesmo.</div>' +
-      '<div class="rc-acoes"><button class="cb-btn" id="rcPedir">💡 Pedir à IA um script</button><button class="cb-btn" id="rcDaAba">＋ Da aba do Editor</button><button class="cb-btn" id="rcExp">⬇ Todas</button><button class="cb-btn" id="rcImp">⬆ Trazer</button><input type="file" id="rcImpF" accept=".json,application/json" hidden></div>' +
-      '<details id="rcProntas" open style="min-height:0"><summary style="cursor:pointer;font-weight:700;padding:4px 0">⭐ Prontas (vêm com o app) — 📱💻 = roda no celular também</summary><div id="rcListaP" style="display:flex;flex-direction:column;gap:6px;max-height:42dvh;overflow:auto"></div></details>' +
-      '<b style="font-size:14px">📁 Minhas receitas</b><div id="rcLista"></div></div>';
+      '<div class="rc-dica">Toque em <b>▶ Rodar</b> e ele executa sozinho' + (noPC() ? ' no terminal do computador' : '') + '. Python sem terminal roda aqui mesmo.</div>' +
+      '<button class="cb-btn" id="rcMJ" style="font-weight:700;padding:10px;border:2px solid #d29922" onclick="var x=document.getElementById(\'rcPainel\');if(x)x.remove();if(window.AIS_modoJuridico)AIS_modoJuridico.abrir()">⚖️ Modo Jurídico (processo → limpar → terminal → resumo)</button><button class="cb-btn" id="rcArqPrim" style="font-weight:700;padding:10px;border:2px solid var(--accent,#2f81f7)">🎯 Escolher o arquivo → depois a receita</button><div class="rc-acoes"><button class="cb-btn" id="rcPedir">💡 Pedir à IA um script</button><button class="cb-btn" id="rcDaAba">＋ Da aba do Editor</button><button class="cb-btn" id="rcExp" style="border:2px solid #3fb950">💾 Guardar / ☁️ Nuvem</button><button class="cb-btn" id="rcImp">⬆ Trazer</button><input type="file" id="rcImpF" accept=".json,.py,.sh,.js,.bat,.ps1,.txt,.md,application/json,text/plain" multiple hidden><button class="cb-btn" id="rcColar">📋 Colar da IA</button></div>' +
+      '<details id="rcGuardD"><summary style="cursor:pointer;font-weight:700;padding:6px 0;font-size:15px">💾 Guardar e puxar as receitas (copiar, compartilhar, nuvem)</summary><div id="rcGuard" style="padding:4px 0 8px"></div></details>' +
+      '<input id="rcBusca" type="search" placeholder="🔍 Procurar receita pelo nome" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--border,#30363d);background:var(--bg,#0d1117);color:inherit">' +
+      '<details id="rcMinhasD" open><summary style="cursor:pointer;font-weight:700;padding:6px 0;font-size:15px">📁 Minhas receitas (<span id="rcQtM">0</span>)</summary><div id="rcLista"></div></details>' +
+      '<details id="rcProntas"><summary style="cursor:pointer;font-weight:700;padding:6px 0;font-size:15px">⭐ Prontas, que vêm com o app (<span id="rcQtP">0</span>) — toque para abrir</summary><div id="rcListaP" style="display:flex;flex-direction:column;gap:6px"></div></details></div>';
     document.body.appendChild(w);
     w.addEventListener('click', (e) => { if (e.target === w) w.remove(); });
     $id('rcFech').onclick = () => w.remove();
+    $id('rcBusca').oninput = () => { const q = $id('rcBusca').value.trim().toLowerCase(); w.querySelectorAll('#rcLista .rc-item, #rcListaP .rc-item').forEach((it) => { it.style.display = !q || it.textContent.toLowerCase().includes(q) ? '' : 'none'; }); if (q) { $id('rcProntas').open = true; $id('rcMinhasD').open = true; } };
+    $id('rcArqPrim').onclick = escolherArquivoPrimeiro;
     $id('rcPedir').onclick = () => {
       const i = $id('userInput'); if (!i) return;
       i.value = 'Faça um script em ' + (noPC() ? 'Python para Windows' : 'Python') + ' que: [escreva aqui o que quer — ex.: verificar se o computador tem Python, Node e Git e mostrar o que falta]\n\nRegras: UM bloco só ```python, completo; a 1ª linha é "# arquivo: nome.py"; roda sozinho sem perguntar nada (sem input()); mostra com print() cada passo e "PRONTO" no fim; não apaga nada sem eu pedir; se precisar de biblioteca, use só as que já vêm com o Python.';
@@ -226,17 +332,30 @@
       try { MODULE_Code.sync && MODULE_Code.sync(); const t = STATE.codeTabs[STATE.activeCodeTab]; if (!t || !t.content) return toast('Abra uma aba com código no Editor.', 'warn'); guardar(t.content, t.language, t.name); }
       catch (e) { toast('Abra o Editor primeiro.', 'warn'); }
     };
-    $id('rcExp').onclick = () => { const a = ler(); if (!a.length) return toast('Ainda não tem receita.', 'warn'); baixar('receitas-ai-studio.json', JSON.stringify(a, null, 1)); };
+    if (window.SKReceitasGuardar) SKReceitasGuardar.painel($id('rcGuard'), { ler: async () => ler(), gravar: async (l) => gravar(l), toast, depois: () => pintar(), classe: 'cb-btn' });
+    else $id('rcGuard').textContent = 'O guardador não carregou.';
+    $id('rcExp').onclick = () => { const d = $id('rcGuardD'); d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
     $id('rcImp').onclick = () => $id('rcImpF').click();
+    // 13/12-J: aceita o .json do AI Studio, JSON torto da Monica, vários ```python e .py/.sh soltos
+    const trazer = (lotes) => {
+      let tudo = [], ruins = [];
+      for (const [t, n] of lotes) { try { const r = window.SKReceitasLer ? SKReceitasLer(t, n) : JSON.parse(t); if (r.length) tudo = tudo.concat(r); else ruins.push(n || 'texto colado'); } catch (x) { ruins.push((n || 'texto colado') + ': ' + x.message); } }
+      if (!tudo.length) return toast('Não achei receita' + (ruins.length ? ' em: ' + ruins.join(' · ') : '') + '. Peça à IA no formato do botão 💡.', 'error');
+      const j = window.SKReceitasJuntar ? SKReceitasJuntar(ler(), tudo) : { lista: ler().concat(tudo), novas: tudo.length, repetidas: 0 };
+      if (gravar(j.lista)) toast('⬆ ' + j.novas + ' receita(s) nova(s)' + (j.repetidas ? ' · ' + j.repetidas + ' repetida(s) ficaram de fora' : '') + (ruins.length ? ' · não li: ' + ruins.join(', ') : '') + '.', 'success');
+      pintar();
+    };
     $id('rcImpF').onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      try {
-        const n = JSON.parse(await f.text()); if (!Array.isArray(n)) throw new Error('arquivo não é de receitas');
-        const a = ler(); let q = 0;
-        n.forEach((r) => { if (r && r.code && !a.some((x) => x.code === r.code)) { a.push({ id: 'r' + Date.now().toString(36) + q, nome: String(r.nome || 'Receita'), tipo: r.tipo || tipoDe('', r.code), code: String(r.code), quando: r.quando || new Date().toISOString() }); q++; } });
-        if (gravar(a)) toast('⬆ ' + q + ' receita(s) nova(s).', 'success'); pintar();
-      } catch (x) { toast('Não consegui ler: ' + x.message, 'error'); }
-      e.target.value = '';
+      const fs = [...e.target.files]; if (!fs.length) return;
+      const lotes = []; for (const f of fs) lotes.push([await f.text(), f.name]); e.target.value = ''; trazer(lotes);
+    };
+    $id('rcColar').onclick = () => {
+      if ($id('rcColarCx')) return $id('rcColarCx').remove();
+      const d = document.createElement('div'); d.id = 'rcColarCx'; d.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+      d.innerHTML = '<textarea id="rcColarT" placeholder="Cole aqui o que a IA mandou (JSON, ```python …``` ou o script)" style="min-height:120px;font-size:14px;font-family:monospace;width:100%;box-sizing:border-box"></textarea><button class="cb-btn" id="rcColarOk">⬆ Trazer o que colei</button>';
+      $id('rcProntas').before(d);
+      $id('rcColarOk').onclick = () => { const t = $id('rcColarT').value; if (t.trim()) { trazer([[t, '']]); d.remove(); } };
+      $id('rcColarT').focus();
     };
     pintar();
   }
@@ -255,7 +374,7 @@
   function pintar() {
     pintarProntas();
     const L = $id('rcLista'); if (!L) return;
-    const a = ler();
+    const a = ler(); const qm = $id('rcQtM'), qp = $id('rcQtP'); if (qm) qm.textContent = a.length; if (qp) qp.textContent = (window.AIS_RECEITAS_PRONTAS || []).length;
     if (!a.length) { L.innerHTML = '<div class="rc-vazio">Nenhuma receita ainda.<br>Quando a IA mandar um script, toque em <b>💾 Receita</b> embaixo dele.</div>'; return; }
     L.innerHTML = a.map((r) => '<div class="rc-item" data-id="' + esc(r.id) + '"><div class="rc-nome"><b>' + esc(r.nome) + '</b><small>' + esc((TIPOS[r.tipo] || { nome: '?' }).nome) + ' · ' + r.code.split('\n').length + ' linhas</small></div>' +
       '<div class="rc-bts"><button class="cb-btn rc-run" data-a="rodar">▶ Rodar</button><button class="cb-btn" data-a="ed">↗ Editor</button><button class="cb-btn" data-a="dl">⬇</button><button class="cb-btn" data-a="nm">✏</button><button class="cb-btn" data-a="rm">🗑</button></div></div>').join('');
@@ -297,15 +416,15 @@
   const st = document.createElement('style');
   st.textContent = '#rcPainel,#rcSaida{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}' +
     '#rcSaida{background:rgba(0,0,0,.35)}' +
-    '.rc-cx{background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--border,#30363d);border-radius:12px 12px 0 0;width:100%;max-width:720px;max-height:86dvh;display:flex;flex-direction:column;box-sizing:border-box;padding:10px;gap:8px;overflow:hidden}' +
+    '.rc-cx{background:var(--bg2,#161b22);color:var(--text,#e6edf3);border:1px solid var(--border,#30363d);border-radius:12px 12px 0 0;width:100%;max-width:720px;height:94vh;height:94dvh;display:block;box-sizing:border-box;padding:10px 10px 80px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}.rc-cx>*{margin-bottom:8px}#rcSaida .rc-cx{display:flex;flex-direction:column;height:86dvh;padding-bottom:10px}' +
     '.rc-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#rcSaidaT{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px}' +
     '#rcSaidaP{margin:0;flex:1;min-height:160px;overflow:auto;background:#0b0f14;color:#cfe3cf;padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}' +
-    '.rc-dica{font-size:12px;opacity:.85}.rc-acoes{display:flex;gap:6px;flex-wrap:wrap}#rcLista{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}' +
-    '.rc-item{border:1px solid var(--border,#30363d);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0}' +
+    '.rc-dica{font-size:12px;opacity:.85}.rc-acoes{display:flex;gap:6px;flex-wrap:wrap}#rcLista{display:flex;flex-direction:column;gap:6px}' +
+    '.rc-item{border:1px solid var(--border,#30363d);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}#rcLista,#rcListaP{display:flex;flex-direction:column;gap:6px}' +
     '.rc-nome{display:flex;flex-direction:column;min-width:0}.rc-nome b{overflow-wrap:anywhere}.rc-nome small{opacity:.7}.rc-bts{display:flex;gap:6px;flex-wrap:wrap}' +
     '.rc-run,.cb-script:first-of-type{font-weight:700}.rc-vazio{opacity:.8;text-align:center;padding:20px 8px;font-size:13px}' +
     '.cb-btn,#rcPainel button,#rcSaida button{min-height:30px}';
   document.head.appendChild(st);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', botao); else botao();
-  window.AIS_receitas = { rodar, guardar, painel, parar, _bloco, lista: ler, tipoDe };
+  window.AIS_receitas = { linhaInstalar, rodar, guardar, painel, parar, _bloco, lista: ler, tipoDe, comArquivos, escolherArquivoPrimeiro };
 })();

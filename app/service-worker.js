@@ -1,7 +1,7 @@
-// service-worker.js — gerado pelo Mini SK em 13/12/2026, 08:28:58
+// service-worker.js — gerado pelo Mini SK em 27/12/2026, 08:46:09
 // Não precisa mexer: ele guarda sozinho o que o app usa.
 const PREFIXO = 'sk-ai-studio-pc-';
-const CACHE = PREFIXO + 'mxlrgjpy';
+const CACHE = PREFIXO + 'my5s8kmi';
 // Lista feita automaticamente (para funcionar sem internet logo após instalar)
 const GUARDAR = [
   "./",
@@ -34,6 +34,7 @@ const GUARDAR = [
   "./js/github-projeto.js",
   "./js/juridico-motor.js",
   "./js/kits-terminal.js",
+  "./js/md-vivo.js",
   "./js/modo-juridico.js",
   "./js/pacotes.js",
   "./js/partes-juntar.js",
@@ -41,6 +42,8 @@ const GUARDAR = [
   "./js/pc-extras.js",
   "./js/ponte-pai.js",
   "./js/previa-viva.js",
+  "./js/receitas-guardar.js",
+  "./js/receitas-leitor.js",
   "./js/receitas-prontas.js",
   "./js/receitas.js",
   "./js/repo-ais.js",
@@ -49,6 +52,7 @@ const GUARDAR = [
   "./js/sk-repo.js",
   "./js/tela-compacta.js",
   "./js/terminal-chat.js",
+  "./js/terminal-claro.js",
   "./js/voz-ais.js",
   "./js/voz-conversa.js",
   "./js/zip-indice.js",

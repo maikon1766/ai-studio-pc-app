@@ -1,7 +1,7 @@
-// service-worker.js — gerado pelo Mini SK em 13/12/2026, 08:29:15
+// service-worker.js — gerado pelo Mini SK em 27/12/2026, 08:46:17
 // Não precisa mexer: ele guarda sozinho o que o app usa.
 const PREFIXO = 'sk-ai-studio-pc-';
-const CACHE = PREFIXO + 'mxlrgwuo';
+const CACHE = PREFIXO + 'my5s8qu8';
 // Lista feita automaticamente (para funcionar sem internet logo após instalar)
 const GUARDAR = [
   "./",
@@ -34,6 +34,7 @@ const GUARDAR = [
   "./app/js/github-projeto.js",
   "./app/js/juridico-motor.js",
   "./app/js/kits-terminal.js",
+  "./app/js/md-vivo.js",
   "./app/js/modo-juridico.js",
   "./app/js/pacotes.js",
   "./app/js/partes-juntar.js",
@@ -41,6 +42,8 @@ const GUARDAR = [
   "./app/js/pc-extras.js",
   "./app/js/ponte-pai.js",
   "./app/js/previa-viva.js",
+  "./app/js/receitas-guardar.js",
+  "./app/js/receitas-leitor.js",
   "./app/js/receitas-prontas.js",
   "./app/js/receitas.js",
   "./app/js/repo-ais.js",
@@ -49,6 +52,7 @@ const GUARDAR = [
   "./app/js/sk-repo.js",
   "./app/js/tela-compacta.js",
   "./app/js/terminal-chat.js",
+  "./app/js/terminal-claro.js",
   "./app/js/voz-ais.js",
   "./app/js/voz-conversa.js",
   "./app/js/zip-indice.js",
@@ -72,9 +76,6 @@ const GUARDAR = [
   "./electron/terminal.cjs",
   "./electron/voz.cjs",
   "./favicon.ico",
-  "./ferramentas/hub.html",
-  "./ferramentas/navegador.js",
-  "./ferramentas/ordem.txt",
   "./icons/apple-touch-icon.png",
   "./icons/icon-16.png",
   "./icons/icon-32.png",

@@ -1,216 +1,157 @@
-# 📋 Plano do projeto: ai-studio-pc
+# Plano do projeto: ai-studio-pc
 
-_Gerado em 13/12/2026, 08:29:21 — sem IA, lendo os arquivos._
+_Gerado pelo Mini SK em 27/12/2026, 08:46:23_
 
-## 📊 Visão geral
-| Item | Valor |
-|---|---|
-| Arquivos | 95 |
-| Linhas | 7.996 |
-| Telas/páginas | 4 |
-| Rotas do backend | 0 |
-| Chamadas do app | 0 |
-| Tabelas do banco | 0 |
-| Variáveis de ambiente | 6 |
+## Resumo
 
-**Linguagens:** JavaScript (40), Imagem (30), Imagem SVG (4), HTML (4), Python (4), JSON (3), Markdown (3), Ícone (2), Outros (2), YAML (1), Batch (Windows) (1), Shell (1)
+- Arquivos: **97** (2.5 MB)
+- Tipo: projeto Node com 1 package.json
+- Arquivos por tipo: JavaScript 43, PNG 30, JSON 4, SVG 4, Python 4, HTML 3, Markdown 3, ICO 2, YAML 1, Batch 1, Shell 1, NSH 1
+- Dependências diferentes: **4** (2 obrigatórias, 2 só para montar)
+- Restos da Replit: nenhum
 
-## 💡 O que fazer (em ordem)
-1. 🧹 Tirar a Replit de 9 arquivo(s) (🏗️ Preparar → Fazer tudo)
-2. 🔐 Criar um .env.example com: DADOS_EM, LOCALAPPDATA, PONTE_BASE, PONTE_CODIGO, PONTE_PORTA, TESTE_SAIR (os valores você coloca no servidor, nunca no código)
-3. 📝 Criar um README.md explicando como rodar
-4. 🚫 Criar .gitignore (não mandar node_modules ao GitHub)
+## 📦 ai-studio-pc — `package.json`
 
-## 🚀 Por onde começa
-- `app/index.html`
-- `index.html`
+- Arquivo principal: `electron/main.cjs`
 
-## ⌨️ Comandos (package.json)
-| Pasta | Comando | O que roda |
+**Comandos (scripts):**
+
+| Comando | O que faz | Executa |
 |---|---|---|
-| . | `npm run programa` | `electron .` |
-| . | `npm run exe` | `electron-builder --win nsis portable --x64 --publish never` |
+| `programa` | — | `electron .` |
+| `exe` | — | `electron-builder --win nsis portable --x64 --publish never` |
 
-## 📱 Telas e páginas
-| Endereço | Arquivo |
-|---|---|
-| `app/index.html` | app/index.html |
-| `electron/navegador.html` | electron/navegador.html |
-| `ferramentas/hub.html` | ferramentas/hub.html |
-| `index.html` | index.html |
+**Dependências (o app precisa) — 2:**
 
-## 🖥️ Rotas do backend
-_Nenhum encontrado._
+| Pacote | Versão | Pra que serve | Tipo |
+|---|---|---|---|
+| `ws` | ^8.18.0 | Conexão em tempo real (WebSocket) | 🗄 Servidor |
+| `msedge-tts` | >=1.3.4 | (sem descrição — toque no nome para ver no npm) | ❔ |
 
-## 📡 O que o app pede ao servidor
-_Nenhum encontrado._
+**Dependências de montagem (dev) — 2:**
 
-## 🔌 O que falta no backend
-✅ Tudo que o app chama tem rota no projeto (ou o app não usa servidor).
+| Pacote | Versão | Pra que serve | Tipo |
+|---|---|---|---|
+| `electron` | 33.2.1 | Executável de computador (janela própria) | 💻 EXE |
+| `electron-builder` | 25.1.8 | Gera o .exe do Electron | 💻 EXE |
 
-## 🗄️ Banco de dados
-_Nenhuma tabela encontrada._
+## Arquivos importantes (6) — mandar estes para a IA
 
-## 🔐 Variáveis de ambiente (configurar no servidor)
-- `DADOS_EM`
-- `LOCALAPPDATA`
-- `PONTE_BASE`
-- `PONTE_CODIGO`
-- `PONTE_PORTA`
-- `TESTE_SAIR`
+- `.github/workflows/programa-exe.yml`
+- `app/manifest.json`
+- `electron/main.cjs`
+- `electron/preload.cjs`
+- `manifest.json`
+- `package.json`
 
-_Só os nomes. Os valores (chaves, senhas) nunca vão no código nem no GitHub._
+## Estrutura completa (97 arquivos)
 
-## 🤖 IA usada
-- generativelanguage.googleapis.com
-- api.groq.com
-- openrouter.ai
-- api.openai.com
-
-## 🌐 Serviços de fora que ele acessa
-- api.github.com
-- api.groq.com
-- api.openai.com
-- cdn.jsdelivr.net
-- cdn.tailwindcss.com
-- cdnjs.cloudflare.com
-- duckduckgo.com
-- esm.sh
-- generativelanguage.googleapis.com
-- git-scm.com
-- github.com
-- nodejs.org
-- openrouter.ai
-- raw.github.com
-- stuartk.com
-- stuk.github.io
-
-## 📦 Peças principais (dependências)
-`msedge-tts` · `ws`
-
-## 🧹 Arquivos com coisa da Replit
-- app/js/ferramentas-extras.js
-- app/js/kits-terminal.js
-- app/js/receitas-prontas.js
-- app/js/rodar-projeto.js
-- app/js/sk-repo.js
-- app/kits/organizar.py
-- app/kits/servir.py
-- app/service-worker.js
-- service-worker.js
-
-## 🔁 Roteiro para recriar fora da Replit
-1. Importar o projeto no Mini SK e tocar em 🏗️ Preparar → ✅ Fazer tudo (tira a Replit, cria os arquivos que faltam).
-2. Não tem backend: o site sozinho basta (Netlify ou GitHub Pages).
-3. Variáveis: cadastrar 6 variável(is) no servidor (lista acima).
-4. Testar a prévia; se der erro, 🤖 Mandar os erros para a IA.
-5. App: 📲 Instalável (PWA), 📦 APK ou 🖥️ Desktop (.exe) pelo 🏗️ Preparar.
-
-## 🌳 Árvore de arquivos
 ```
-├─ 📁 .github/
-│  └─ 📁 workflows/
-│     └─ programa-exe.yml
-├─ 📁 app/
-│  ├─ 📁 icons/
-│  │  ├─ apple-touch-icon.png
-│  │  ├─ icon-128.png
-│  │  ├─ icon-144.png
-│  │  ├─ icon-152.png
-│  │  ├─ icon-16.png
-│  │  ├─ icon-180.png
-│  │  ├─ icon-192.png
-│  │  ├─ icon-32.png
-│  │  ├─ icon-384.png
-│  │  ├─ icon-48.png
-│  │  ├─ icon-512.png
-│  │  ├─ icon-72.png
-│  │  ├─ icon-96.png
-│  │  ├─ icon.svg
-│  │  ├─ maskable-192.png
-│  │  ├─ maskable-512.png
-│  │  └─ maskable.svg
-│  ├─ 📁 js/
-│  │  ├─ ais-tudo.js
-│  │  ├─ baixar-seguro.js
-│  │  ├─ celular-firme.js
-│  │  ├─ conversa-celular.js
-│  │  ├─ economico.js
-│  │  ├─ editor-projeto.js
-│  │  ├─ ferramentas-extras.js
-│  │  ├─ github-projeto.js
-│  │  ├─ juridico-motor.js
-│  │  ├─ kits-terminal.js
-│  │  ├─ modo-juridico.js
-│  │  ├─ pacotes.js
-│  │  ├─ partes-juntar.js
-│  │  ├─ pc-acoes.js
-│  │  ├─ pc-extras.js
-│  │  ├─ ponte-pai.js
-│  │  ├─ previa-viva.js
-│  │  ├─ receitas-prontas.js
-│  │  ├─ receitas.js
-│  │  ├─ repo-ais.js
-│  │  ├─ rodar-projeto.js
-│  │  ├─ saldo-comum.js
-│  │  ├─ sk-repo.js
-│  │  ├─ tela-compacta.js
-│  │  ├─ terminal-chat.js
-│  │  ├─ voz-ais.js
-│  │  ├─ voz-conversa.js
-│  │  └─ zip-indice.js
-│  ├─ 📁 kits/
-│  │  ├─ juntar.py
-│  │  ├─ organizar.py
-│  │  ├─ servir.py
-│  │  ├─ verificar.bat
-│  │  ├─ verificar.sh
-│  │  └─ voz-francisco.py
-│  ├─ 📁 lib/
-│  │  ├─ jszip.min.js
-│  │  └─ segredos.js
-│  ├─ favicon.ico
-│  ├─ index.html
-│  ├─ manifest.json
-│  └─ service-worker.js
-├─ 📁 electron/
-│  ├─ instalar.nsh
-│  ├─ main.cjs
-│  ├─ navegador.html
-│  ├─ ponte.cjs
-│  ├─ preload-nav.cjs
-│  ├─ preload.cjs
-│  ├─ saude.cjs
-│  ├─ terminal.cjs
-│  └─ voz.cjs
-├─ 📁 ferramentas/
-│  ├─ hub.html
-│  ├─ navegador.js
-│  └─ ordem.txt
-├─ 📁 icons/
-│  ├─ apple-touch-icon.png
-│  ├─ icon-128.png
-│  ├─ icon-144.png
-│  ├─ icon-152.png
-│  ├─ icon-16.png
-│  ├─ icon-180.png
-│  ├─ icon-192.png
-│  ├─ icon-32.png
-│  ├─ icon-384.png
-│  ├─ icon-48.png
-│  ├─ icon-512.png
-│  ├─ icon-72.png
-│  ├─ icon-96.png
-│  ├─ icon.svg
-│  ├─ maskable-192.png
-│  ├─ maskable-512.png
-│  └─ maskable.svg
-├─ favicon.ico
-├─ index.html
-├─ LEIA-ME.md
-├─ manifest.json
-├─ package.json
-├─ PLANO.md
-├─ RECEITA.md
-└─ service-worker.js
+├── .github/
+│   └── workflows/
+│       └── programa-exe.yml
+├── .sk/
+│   └── hub.json
+├── app/
+│   ├── icons/
+│   │   ├── apple-touch-icon.png
+│   │   ├── icon-128.png
+│   │   ├── icon-144.png
+│   │   ├── icon-152.png
+│   │   ├── icon-16.png
+│   │   ├── icon-180.png
+│   │   ├── icon-192.png
+│   │   ├── icon-32.png
+│   │   ├── icon-384.png
+│   │   ├── icon-48.png
+│   │   ├── icon-512.png
+│   │   ├── icon-72.png
+│   │   ├── icon-96.png
+│   │   ├── icon.svg
+│   │   ├── maskable-192.png
+│   │   ├── maskable-512.png
+│   │   └── maskable.svg
+│   ├── js/
+│   │   ├── ais-tudo.js
+│   │   ├── baixar-seguro.js
+│   │   ├── celular-firme.js
+│   │   ├── conversa-celular.js
+│   │   ├── economico.js
+│   │   ├── editor-projeto.js
+│   │   ├── ferramentas-extras.js
+│   │   ├── github-projeto.js
+│   │   ├── juridico-motor.js
+│   │   ├── kits-terminal.js
+│   │   ├── md-vivo.js
+│   │   ├── modo-juridico.js
+│   │   ├── pacotes.js
+│   │   ├── partes-juntar.js
+│   │   ├── pc-acoes.js
+│   │   ├── pc-extras.js
+│   │   ├── ponte-pai.js
+│   │   ├── previa-viva.js
+│   │   ├── receitas-guardar.js
+│   │   ├── receitas-leitor.js
+│   │   ├── receitas-prontas.js
+│   │   ├── receitas.js
+│   │   ├── repo-ais.js
+│   │   ├── rodar-projeto.js
+│   │   ├── saldo-comum.js
+│   │   ├── sk-repo.js
+│   │   ├── tela-compacta.js
+│   │   ├── terminal-chat.js
+│   │   ├── terminal-claro.js
+│   │   ├── voz-ais.js
+│   │   ├── voz-conversa.js
+│   │   └── zip-indice.js
+│   ├── kits/
+│   │   ├── juntar.py
+│   │   ├── organizar.py
+│   │   ├── servir.py
+│   │   ├── verificar.bat
+│   │   ├── verificar.sh
+│   │   └── voz-francisco.py
+│   ├── lib/
+│   │   ├── jszip.min.js
+│   │   └── segredos.js
+│   ├── favicon.ico
+│   ├── index.html
+│   ├── manifest.json
+│   └── service-worker.js
+├── electron/
+│   ├── instalar.nsh
+│   ├── main.cjs
+│   ├── navegador.html
+│   ├── ponte.cjs
+│   ├── preload-nav.cjs
+│   ├── preload.cjs
+│   ├── saude.cjs
+│   ├── terminal.cjs
+│   └── voz.cjs
+├── icons/
+│   ├── apple-touch-icon.png
+│   ├── icon-128.png
+│   ├── icon-144.png
+│   ├── icon-152.png
+│   ├── icon-16.png
+│   ├── icon-180.png
+│   ├── icon-192.png
+│   ├── icon-32.png
+│   ├── icon-384.png
+│   ├── icon-48.png
+│   ├── icon-512.png
+│   ├── icon-72.png
+│   ├── icon-96.png
+│   ├── icon.svg
+│   ├── maskable-192.png
+│   ├── maskable-512.png
+│   └── maskable.svg
+├── favicon.ico
+├── index.html
+├── LEIA-ME.md
+├── manifest.json
+├── package.json
+├── PLANO.md
+├── RECEITA.md
+└── service-worker.js
 ```
